@@ -17,6 +17,8 @@ use serde_json::json;
 use nbtlib::{get_registries, get_tags};
 use versions::Version;
 
+// ── Code ──────────────────────────
+
 pub enum ConnectionState {
     Handshaking,
     Status,
