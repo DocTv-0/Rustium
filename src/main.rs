@@ -363,7 +363,7 @@ async fn handle_client(
                     todo!("Add player verification")
                 } else {
                     Packet::new()
-                        .push_varint(config.version.login_success_id())
+                        .encode_varint(config.version.login_success_id())
                         .encode_uuid(uuid)
                         .encode_string(username.as_str())
                         .encode_varint(0) // length of the properties array
@@ -464,7 +464,7 @@ async fn handle_client(
 
                     Packet::new()
                         .encode_varint(0x32)
-                        .encode_int(1) // player uuid
+                        .encode_int(1) // placeholder player uuid
                         .encode_bool(config.hardcore)
                         .encode_prefixed_array(config.dimensions)
                         .encode_varint(config.max_players)
@@ -484,8 +484,7 @@ async fn handle_client(
                         .encode_varint(0)
                         .encode_bool(config.is_debug)
                         .encode_bool(config.is_flat)
-                        // has death location: no
-                        .encode_bool(false)
+                        .encode_bool(false) // has death location: no
                         .encode_varint(config.portal_cooldown)
                         .encode_varint(config.sea_level)
                         .encode_bool(config.verify_players)
