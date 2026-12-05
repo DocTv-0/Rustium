@@ -359,24 +359,17 @@ async fn handle_client(
 
                 let uuid = read_uuid(&mut stream).await?;
 
-                let mut packet = Packet::new();
-
                 if config.verify_players {
                     todo!("Add player verification")
                 } else {
-                    packet.encode_varint(config.version.login_success_id());
-
-                    packet.encode_uuid(uuid);
-
-                    packet.encode_string(username.as_str());
-
-                    // length of the properties array
-                    packet.encode_varint(0);
-
-                    packet.encode_uuid(uuid);
+                    Packet::new()
+                        .push_varint(config.version.login_success_id())
+                        .encode_uuid(uuid)
+                        .encode_string(username.as_str())
+                        .encode_varint(0) // length of the properties array
+                        .encode_uuid(uuid)
+                        .send(&mut stream).await?;
                 }
-
-                packet.send(&mut stream).await?;
 
                 let _acknowledgment_length = read_varint(&mut stream).await?;
 
@@ -393,24 +386,17 @@ async fn handle_client(
             }
 
             ConnectionState::Configuration => {
-                let mut packet = Packet::new();
-
-                packet.encode_varint(0x01);
-
-                packet.encode_string("minecraft:brand");
-
-                packet.encode_string("uranium");
-
-                packet.send(&mut stream).await?;
+                Packet::new()
+                    .encode_varint(0x01)
+                    .encode_string("minecraft:brand")
+                    .encode_string("uranium")
+                    .send(&mut stream).await?;
 
                 for (key, value) in configuration_data {
-                    let mut packet = Packet::new();
-
-                    packet.encode_varint(0x07);
-
-                    packet.encode_string(key);
-
-                    packet.encode_varint(value.len());
+                    let mut packet = Packet::new()
+                        .encode_varint(0x07)
+                        .encode_string(key)
+                        .encode_varint(value.len());
 
                     // The order of entries defines their numeric IDs, which tags
                     // refer to, so it must match the order used when building tags.
@@ -418,10 +404,10 @@ async fn handle_client(
                     entries.sort_by(|a, b| a.0.cmp(b.0));
 
                     for (entry_key, entry_value) in entries {
-                        packet.encode_string(entry_key);
+                        packet.push_string(entry_key);
 
                         // Prefixed Optional NBT: present
-                        packet.push(1);
+                        packet.push_bool(true);
 
                         packet.extend_from_slice(entry_value);
                     }
@@ -430,21 +416,20 @@ async fn handle_client(
                 }
 
                 // Update Tags (0x0E)
-                let mut packet = Packet::new();
-
-                packet.encode_varint(0x0E);
-                packet.encode_varint(tags.len());
+                let mut packet = Packet::new()
+                    .encode_varint(0x0E)
+                    .encode_varint(tags.len());
 
                 for (registry_key, registry_tags) in tags {
-                    packet.encode_string(registry_key);
-                    packet.encode_varint(registry_tags.len());
+                    packet.push_string(registry_key);
+                    packet.push_varint(registry_tags.len());
 
                     for (tag_key, entry_ids) in registry_tags {
-                        packet.encode_string(tag_key);
-                        packet.encode_varint(entry_ids.len());
+                        packet.push_string(tag_key);
+                        packet.push_varint(entry_ids.len());
 
                         for id in entry_ids {
-                            packet.encode_varint(*id);
+                            packet.push_varint(*id);
                         }
                     }
                 }
@@ -453,11 +438,9 @@ async fn handle_client(
 
                 // Finish configuration
 
-                let mut packet = Packet::new();
-
-                packet.encode_varint(0x03);
-
-                packet.send(&mut stream).await?;
+                let mut packet = Packet::new()
+                    .encode_varint(0x03)
+                    .send(&mut stream).await?;
 
                 // Acknowledge finish configuration
 
@@ -479,56 +462,35 @@ async fn handle_client(
                 if !world_sent {
                     // Login
 
-                    let mut packet = Packet::new();
-
-                    packet.encode_varint(0x32);
-
-                    // player uuid
-                    packet.encode_int(1);
-
-                    packet.encode_bool(config.hardcore);
-
-                    packet.encode_prefixed_array(config.dimensions);
-
-                    packet.encode_varint(config.max_players);
-                    packet.encode_varint(config.render_distance);
-                    packet.encode_varint(config.simulation_distance);
-
-                    packet.encode_bool(config.reduced_debug_info);
-                    packet.encode_bool(config.enable_respawn_screen);
-                    packet.encode_bool(config.do_limited_crafting);
-
-
-                    // current dimension: 0 - overworld
-                    packet.encode_varint(0);
-
-                    packet.encode_string(config.dimensions[0]);
-
-                    // first 8 bytes of a hashed world seed
-                    packet.encode_long(0);
-
-                    // gamemode as a VarInt Enum:
-                    // 0 = survival, 1 = creative, 2 = adventure, 3 = spectator
-                    packet.encode_varint(1);
-
-                    // previous gamemode: VarInt, 0 = undefined
-                    // (other values are the game mode ID + 1)
-                    packet.encode_varint(0);
-
-                    packet.encode_bool(config.is_debug);
-
-                    packet.encode_bool(config.is_flat);
-
-                    // has death location: no
-                    packet.encode_bool(false);
-
-                    packet.encode_varint(config.portal_cooldown);
-                    packet.encode_varint(config.sea_level);
-
-                    packet.encode_bool(config.verify_players);
-                    packet.encode_bool(config.enforces_secure_chat);
-
-                    packet.send(&mut stream).await?;
+                    Packet::new()
+                        .encode_varint(0x32)
+                        .encode_int(1) // player uuid
+                        .encode_bool(config.hardcore)
+                        .encode_prefixed_array(config.dimensions)
+                        .encode_varint(config.max_players)
+                        .encode_varint(config.render_distance)
+                        .encode_varint(config.simulation_distance)
+                        .encode_bool(config.reduced_debug_info)
+                        .encode_bool(config.enable_respawn_screen)
+                        .encode_bool(config.do_limited_crafting)
+                        .encode_varint(0) // current dimension: 0 - overworld
+                        .encode_string(config.dimensions[0])
+                        .encode_long(0) // first 8 bytes of a hashed world seed
+                        // gamemode as a VarInt Enum:
+                        // 0 = survival, 1 = creative, 2 = adventure, 3 = spectator
+                        .encode_varint(1)
+                        // previous gamemode: VarInt, 0 = undefined
+                        // (other values are the game mode ID + 1)
+                        .encode_varint(0)
+                        .encode_bool(config.is_debug)
+                        .encode_bool(config.is_flat)
+                        // has death location: no
+                        .encode_bool(false)
+                        .encode_varint(config.portal_cooldown)
+                        .encode_varint(config.sea_level)
+                        .encode_bool(config.verify_players)
+                        .encode_bool(config.enforces_secure_chat)
+                        .send(&mut stream).await?;
 
                     // The client sends its info right after joining. Read it so
                     // the first chunk batch already respects its view distance.
@@ -543,11 +505,11 @@ async fn handle_client(
                     send_set_center_chunk(&mut stream, player_chunk_x, player_chunk_z).await?;
                     send_set_chunk_cache_radius(&mut stream, config.render_distance as i32).await?;
 
-                    let mut packet = Packet::new();
-                    packet.encode_varint(0x27);
-                    packet.encode_byte(13);
-                    packet.encode_float(0.0);
-                    packet.send(&mut stream).await?;
+                    Packet::new()
+                        .encode_varint(0x27)
+                        .encode_byte(13)
+                        .encode_float(0.0)
+                        .send(&mut stream).await?;
 
                     send_chunks(
                         &mut stream,
