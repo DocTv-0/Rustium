@@ -90,7 +90,7 @@ impl Vector3 {
     }
 
     fn length(&self) -> f64 {
-        (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
+        (self.x.powi(2) + self.y.powi(2) + self.z.powi(2)).sqrt()
     }
 
     fn distance(&self, other: &Vector3) -> f64 {
