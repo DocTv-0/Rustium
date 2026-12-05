@@ -48,15 +48,15 @@ pub fn biome_id(
 
 /// Appends a complete chunk packet (including the packet ID) to `packet`.
 pub fn encode_chunk(packet: &mut Packet, chunk_x: i32, chunk_z: i32, biome: i32) {
-    packet.encode_varint(0x2E);
-    packet.encode_int(chunk_x);
-    packet.encode_int(chunk_z);
+    packet.push_varint(0x2E);
+    packet.push_int(chunk_x);
+    packet.push_int(chunk_z);
 
     write_heightmaps(packet);
     write_data(packet, biome);
 
     // Block entities: none in this flat world.
-    packet.encode_varint(0);
+    packet.push_varint(0);
 
     write_light(packet);
 }
@@ -65,10 +65,10 @@ fn write_heightmaps(packet: &mut Packet) {
     let values = vec![SURFACE_HEIGHT; HEIGHT_ENTRIES];
     let longs = pack_values(&values, HEIGHT_BITS);
 
-    packet.encode_varint(2); // WORLD_SURFACE and MOTION_BLOCKING
+    packet.push_varint(2); // WORLD_SURFACE and MOTION_BLOCKING
     for kind in [HEIGHTMAP_WORLD_SURFACE, HEIGHTMAP_MOTION_BLOCKING] {
-        packet.encode_varint(kind);
-        packet.encode_prefixed_array(&longs);
+        packet.push_varint(kind);
+        packet.push_prefixed_array(&longs);
     }
 }
 
@@ -85,18 +85,18 @@ fn write_data(packet: &mut Packet, biome: i32) {
 
         let non_air: i16 = if block == AIR { 0 } else { 4096 };
 
-        data.encode_short(non_air);
-        data.encode_short(0); // fluid count
+        data.push_short(non_air);
+        data.push_short(0); // fluid count
 
         // Single-valued palettes: one global ID, no data array.
-        data.encode_byte(0);
-        data.encode_varint(block);
+        data.push_byte(0);
+        data.push_varint(block);
 
-        data.encode_byte(0);
-        data.encode_varint(biome);
+        data.push_byte(0);
+        data.push_varint(biome);
     }
 
-    packet.encode_prefixed_array(data.as_bytes());
+    packet.push_prefixed_array(data.as_bytes());
 }
 
 fn write_light(packet: &mut Packet) {
@@ -110,19 +110,19 @@ fn write_light(packet: &mut Packet) {
     encode_bit_set(packet, &[]); // empty sky light mask
     encode_bit_set(packet, &sections); // empty block light mask
 
-    packet.encode_varint(SECTION_COUNT); // sky light arrays
+    packet.push_varint(SECTION_COUNT); // sky light arrays
     let full_light = [0xFFu8; 2048]; // 16*16*16 entries, two 4-bit values per byte
     for _ in 0..SECTION_COUNT {
-        packet.encode_prefixed_array(&full_light);
+        packet.push_prefixed_array(&full_light);
     }
 
-    packet.encode_varint(0); // block light arrays
+    packet.push_varint(0); // block light arrays
 }
 
 /// Encodes a `java.util.BitSet` as its `toByteArray()` representation.
 fn encode_bit_set(packet: &mut Packet, bits: &[usize]) {
     let Some(&highest) = bits.iter().max() else {
-        packet.encode_prefixed_array::<u8>(&[]);
+        packet.push_prefixed_array::<u8>(&[]);
         return;
     };
 
@@ -130,7 +130,7 @@ fn encode_bit_set(packet: &mut Packet, bits: &[usize]) {
     for &bit in bits {
         bytes[bit / 8] |= 1 << (bit % 8);
     }
-    packet.encode_prefixed_array(&bytes);
+    packet.push_prefixed_array(&bytes);
 }
 
 /// Packs `bits`-wide values into big-endian longs, first value in the low bits.
