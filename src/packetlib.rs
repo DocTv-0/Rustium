@@ -162,71 +162,71 @@ pub trait PrefixedArrayElement {
 
 impl PrefixedArrayElement for u8 {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_byte(*self);
+        packet.push_byte(*self);
     }
 }
 
 impl PrefixedArrayElement for i8 {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_signed_byte(*self);
+        packet.push_signed_byte(*self);
     }
 }
 
 impl PrefixedArrayElement for i16 {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_short(*self);
+        packet.push_short(*self);
     }
 }
 
 impl PrefixedArrayElement for i32 {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_varint(*self);
+        packet.push_varint(*self);
     }
 }
 
 impl PrefixedArrayElement for i64 {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_long(*self);
+        packet.push_long(*self);
     }
 }
 
 impl PrefixedArrayElement for bool {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_bool(*self);
+        packet.push_bool(*self);
     }
 }
 
 impl PrefixedArrayElement for &str {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_string(self);
+        packet.push_string(self);
     }
 }
 
 impl PrefixedArrayElement for String {
     fn encode_prefixed_element(&self, packet: &mut Packet) {
-        packet.encode_string(self);
+        packet.push_string(self);
     }
 }
-
 
 pub struct Packet {
     packet: Vec<u8>
 }
 
 impl Packet {
-    /// Creates a new empty packet.
     pub fn new() -> Self {
         Packet { packet: Vec::new() }
     }
 
+    // ── Consuming Builder ─────────────
+
     /// Saves a Bool to a packet.
-    pub fn encode_bool(&mut self, value: bool) -> &mut Self {
+    pub fn encode_bool(mut self, value: bool) -> Self {
         self.packet.push(value as u8);
         self
     }
 
     /// Saves a Long (`i64`) to a packet.
-    pub fn encode_long(&mut self, value: i64) -> &mut Self {
+    pub fn encode_long(mut self, value: i64) -> Self {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
@@ -234,7 +234,7 @@ impl Packet {
     }
 
     /// Saves an Int (`i32`) to a packet
-    pub fn encode_int(&mut self, value: i32) -> &mut Self {
+    pub fn encode_int(mut self, value: i32) -> Self {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
@@ -242,7 +242,7 @@ impl Packet {
     }
 
     /// Saves a Short (`i16`) to a packet.
-    pub fn encode_short(&mut self, value: i16) -> &mut Self {
+    pub fn encode_short(mut self, value: i16) -> Self {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
@@ -250,16 +250,16 @@ impl Packet {
     }
 
     /// Saves a VarInt-length-prefixed array to a packet.
-    pub fn encode_prefixed_array<T: PrefixedArrayElement>(&mut self, values: &[T]) -> &mut Self {
-        self.encode_varint(values.len());
+    pub fn encode_prefixed_array<T: PrefixedArrayElement>(mut self, values: &[T]) -> Self {
+        self.push_varint(values.len());
         for value in values {
-            value.encode_prefixed_element(self);
+            value.encode_prefixed_element(&mut self);
         }
         self
     }
 
     /// Saves a UUID (`u128`) to a packet.
-    pub fn encode_uuid(&mut self, value: u128) -> &mut Self {
+    pub fn encode_uuid(mut self, value: u128) -> Self {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
@@ -269,7 +269,7 @@ impl Packet {
     /// Saves a VarInt to a packet.
     ///
     /// Accepts any integer type.
-    pub fn encode_varint<T: TryInto<i32>>(&mut self, value: T) -> &mut Self {
+    pub fn encode_varint<T: TryInto<i32>>(mut self, value: T) -> Self {
         let mut value = value
             .try_into()
             .unwrap_or_else(|_| panic!("VarInt value does not fit in i32"));
@@ -288,21 +288,21 @@ impl Packet {
     }
 
     /// Saves a String to a packet.
-    pub fn encode_string(&mut self, value: &str) -> &mut Self {
+    pub fn encode_string(mut self, value: &str) -> Self {
         let bytes = value.as_bytes();
-        self.encode_varint(bytes.len());
+        self.push_varint(bytes.len());
         self.packet.extend_from_slice(bytes);
         self
     }
 
     /// Saves a byte (`u8`) to a packet.
-    pub fn encode_byte(&mut self, value: u8) -> &mut Self {
+    pub fn encode_byte(mut self, value: u8) -> Self {
         self.packet.push(value);
         self
     }
 
     /// Saves a Float (`f32`) to a packet.
-    pub fn encode_float(&mut self, value: f32) -> &mut Self {
+    pub fn encode_float(mut self, value: f32) -> Self {
         let bytes = value.to_be_bytes();
         for byte in bytes {
             self.packet.push(byte);
@@ -311,11 +311,13 @@ impl Packet {
     }
 
     /// Saves a signed byte (`i8`) to a packet
-    pub fn encode_signed_byte(&mut self, value: i8) -> &mut Self {
+    pub fn encode_signed_byte(mut self, value: i8) -> Self {
         self.packet.push(value.cast_unsigned());
         self
     }
-    
+
+    // ── In-place Mutation ─────────────
+
     /// Saves a VarInt to a packet.
     ///
     /// Accepts any integer type.
@@ -339,7 +341,7 @@ impl Packet {
     /// Saves a String to a packet.
     pub fn push_string(&mut self, value: &str) {
         let bytes = value.as_bytes();
-        self.encode_varint(bytes.len());
+        self.push_varint(bytes.len());
         self.packet.extend_from_slice(bytes);
     }
 
@@ -361,12 +363,46 @@ impl Packet {
         self.packet.push(value.cast_unsigned())
     }
 
+    /// Saves a Short (`i16`) to a packet.
+    pub fn push_short(&mut self, value: i16) {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+    }
+
+    /// Saves a Bool to a packet.
+    pub fn push_bool(&mut self, value: bool) {
+        self.packet.push(value as u8);
+    }
+
+    /// Saves a Long (`i64`) to a packet.
+    pub fn push_long(&mut self, value: i64) {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+    }
+
+    /// Saves an Int (`i32`) to a packet
+    pub fn push_int(&mut self, value: i32) {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+    }
+
+    /// Saves a VarInt-length-prefixed array to a packet.
+    pub fn push_prefixed_array<T: PrefixedArrayElement>(&mut self, values: &[T]) {
+        self.push_varint(values.len());
+        for value in values {
+            value.encode_prefixed_element(self);
+        }
+    }
+
     // ── Misc ──────────────────────────
 
     /// Encodes and sends a packet to the client.
     pub async fn send<W: AsyncWrite + Unpin>(self, stream: &mut W) -> Result<()> {
-        let mut final_packet = Packet::new();
-        final_packet.encode_varint(self.packet.len());
+        let mut final_packet = Packet::new()
+            .encode_varint(self.packet.len());
         final_packet.extend(self);
 
         stream.write_all(&final_packet.packet).await?;
