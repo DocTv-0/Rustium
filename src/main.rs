@@ -1,3 +1,5 @@
+// ── Imports ───────────────────────
+
 mod nbtlib;
 mod packetlib;
 mod versions;
@@ -14,15 +16,6 @@ use tokio::time::timeout;
 use serde_json::json;
 use nbtlib::{get_registries, get_tags};
 use versions::Version;
-
-macro_rules! timed {
-    ($label:expr, $e:expr) => {{
-        let t = Instant::now();
-        let r = $e;
-        eprintln!("{}: {:?}", $label, t.elapsed());
-        r
-    }};
-}
 
 pub enum ConnectionState {
     Handshaking,
@@ -135,10 +128,7 @@ async fn send_chunks(
         for chunk_z in (player_chunk_z - radius)..=(player_chunk_z + radius) {
 
             // Skip chunks the player can't see.
-            let dx = chunk_x - player_chunk_x;
-            let dz = chunk_z - player_chunk_z;
-
-            if dx.pow(2) + dz.pow(2) > (radius + 1).pow(2) {
+            if (chunk_x - player_chunk_x).pow(2) + (chunk_z - player_chunk_z).pow(2) > (radius + 1).pow(2) {
                 continue;
             }
 
@@ -147,6 +137,8 @@ async fn send_chunks(
                 continue;
             }
 
+            // Call generate for not generated chunks.
+            // In future generate will run on another thread.
             if !world::is_generated(chunk_x, chunk_z) {
                 world::generate(seed, chunk_x, chunk_z);
             } else {
