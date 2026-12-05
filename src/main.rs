@@ -64,7 +64,7 @@ impl Player {
     fn chunk_position(&self) -> (i32, i32) {
         (
             (self.feet_position.x / 16.0).floor() as i32,
-            (self.feet_position.z / 16.0).floor() as i32,
+            (self.feet_position.z / 16.0).floor() as i32
         )
     }
 }
@@ -154,29 +154,29 @@ async fn send_chunks(
 }
 
 async fn send_set_center_chunk(mut stream: &mut TcpStream, chunk_x: i32, chunk_z: i32) -> Result<()> {
-    let mut packet = Packet::new();
-    packet.encode_varint(0x60);
-    packet.encode_varint(chunk_x);
-    packet.encode_varint(chunk_z);
-    packet.send(&mut stream).await?;
+    Packet::new()
+        .encode_varint(0x60)
+        .encode_varint(chunk_x)
+        .encode_varint(chunk_z)
+        .send(&mut stream).await?;
 
     Ok(())
 }
 
 async fn send_set_chunk_cache_radius(mut stream: &mut TcpStream, radius: i32) -> Result<()> {
-    let mut packet = Packet::new();
-    packet.encode_varint(0x61);
-    packet.encode_varint(radius);
-    packet.send(&mut stream).await?;
+    Packet::new()
+        .encode_varint(0x61)
+        .encode_varint(radius)
+        .send(&mut stream).await?;
 
     Ok(())
 }
 
 async fn send_keep_alive(mut stream: &mut TcpStream, id: i64) -> Result<()> {
-    let mut packet = Packet::new();
-    packet.encode_varint(0x2D);
-    packet.encode_long(id);
-    packet.send(&mut stream).await?;
+    Packet::new()
+        .encode_varint(0x2D)
+        .encode_long(id)
+        .send(&mut stream).await?;
 
     Ok(())
 }
@@ -261,10 +261,10 @@ async fn handle_client(
 
                 let packet_id = read_varint(&mut stream).await?;
 
-                if packet_id != 0 {
+                if packet_id != 0x00 {
                     return Err(Error::new(
                         ErrorKind::InvalidData,
-                        "Expected packet ID to be 0"
+                        "Expected packet ID to be 0x00"
                     ));
                 }
 
@@ -290,9 +290,7 @@ async fn handle_client(
                 let _packet_length = read_varint(&mut stream).await?;
 
                 match read_varint(&mut stream).await? {
-                    0 => { // Status Request
-                        let mut packet = Packet::new();
-
+                    0x00 => { // Status Request
                         let status_json = json!({
                             "version": {
                                 "name": config.version.version(),
@@ -308,23 +306,19 @@ async fn handle_client(
                             }
                         });
 
-                        packet.encode_varint(0x00);
-
-                        packet.encode_string(&status_json.to_string() as &str);
-
-                        packet.send(&mut stream).await?;
+                        Packet::new()
+                            .encode_varint(0x00)
+                            .encode_string(&status_json.to_string() as &str)
+                            .send(&mut stream).await?;
                     }
 
-                    1 => { // Ping Request
+                    0x01 => { // Ping Request
                         let timestamp = read_long(&mut stream).await?;
 
-                        let mut packet = Packet::new();
-
-                        packet.encode_varint(0x01);
-
-                        packet.encode_long(timestamp);
-
-                        packet.send(&mut stream).await?;
+                        Packet::new()
+                            .encode_varint(0x01)
+                            .encode_long(timestamp)
+                            .send(&mut stream).await?;
 
                         return Ok(())
                     }
