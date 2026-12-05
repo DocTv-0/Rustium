@@ -2,10 +2,11 @@
 
 #![allow(dead_code)]
 
+// ── Imports ───────────────────────
+
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, Error, ErrorKind, Result};
-use tokio::net::{TcpStream};
 
-
+// ── Code ──────────────────────────
 
 /// Reads a Byte (`u8`) from the stream.
 pub async fn read_byte<R: AsyncRead + Unpin>(stream: &mut R) -> Result<u8> {
@@ -216,35 +217,136 @@ impl Packet {
     pub fn new() -> Self {
         Packet { packet: Vec::new() }
     }
-    
+
+    // ── Consuming Builder ─────────────
+
     /// Saves a Bool to a packet.
-    pub fn encode_bool(&mut self, value: bool) {
+    pub fn encode_bool(&mut self, value: bool) -> &mut Self {
         self.packet.push(value as u8);
+        self
     }
     
     /// Saves a Long (`i64`) to a packet.
-    pub fn encode_long(&mut self, value: i64) {
+    pub fn encode_long(&mut self, value: i64) -> &mut Self {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+        self
+    }
+
+    /// Saves an Int (`i32`) to a packet
+    pub fn encode_int(&mut self, value: i32) -> &mut Self {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+        self
+    }
+
+    /// Saves a Short (`i16`) to a packet.
+    pub fn encode_short(&mut self, value: i16) -> &mut Self {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+        self
+    }
+
+    /// Saves a VarInt-length-prefixed array to a packet.
+    pub fn encode_prefixed_array<T: PrefixedArrayElement>(&mut self, values: &[T]) -> &mut Self {
+        self.encode_varint(values.len());
+        for value in values {
+            value.encode_prefixed_element(self);
+        }
+        self
+    }
+
+    /// Saves a UUID (`u128`) to a packet.
+    pub fn encode_uuid(&mut self, value: u128) -> &mut Self {
+        for byte in value.to_be_bytes() {
+            self.packet.push(byte);
+        }
+        self
+    }
+    
+    /// Saves a VarInt to a packet.
+    ///
+    /// Accepts any integer type.
+    pub fn encode_varint<T: TryInto<i32>>(&mut self, value: T) -> &mut Self {
+        let mut value = value
+            .try_into()
+            .unwrap_or_else(|_| panic!("VarInt value does not fit in i32"));
+        loop {
+            let mut temporary = (value & 0x7F) as u8;
+            value = ((value as u32) >> 7) as i32;
+            if value != 0 {
+                temporary |= 0x80;
+            }
+            self.packet.push(temporary);
+            if value == 0 {
+                break;
+            }
+        }
+        self
+    }
+    
+    /// Saves a String to a packet.
+    pub fn encode_string(&mut self, value: &str) -> &mut Self {
+        let bytes = value.as_bytes();
+        self.encode_varint(bytes.len());
+        self.packet.extend_from_slice(bytes);
+        self
+    }
+
+    /// Saves a byte (`u8`) to a packet.
+    pub fn encode_byte(&mut self, value: u8) -> &mut Self {
+        self.packet.push(value);
+        self
+    }
+
+    /// Saves a Float (`f32`) to a packet.
+    pub fn encode_float(&mut self, value: f32) -> &mut Self {
+        let bytes = value.to_be_bytes();
+        for byte in bytes {
+            self.packet.push(byte);
+        }
+        self
+    }
+    
+    /// Saves a signed byte (`i8`) to a packet
+    pub fn encode_signed_byte(&mut self, value: i8) -> &mut Self {
+        self.packet.push(value.cast_unsigned());
+        self
+    }
+
+    // ── In-place Mutation ─────────────
+
+    /// Saves a Bool to a packet.
+    pub fn push_bool(&mut self, value: bool) {
+        self.packet.push(value as u8);
+    }
+
+    /// Saves a Long (`i64`) to a packet.
+    pub fn push_long(&mut self, value: i64) {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
     }
 
     /// Saves an Int (`i32`) to a packet
-    pub fn encode_int(&mut self, value: i32) {
+    pub fn push_int(&mut self, value: i32) {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
     }
 
     /// Saves a Short (`i16`) to a packet.
-    pub fn encode_short(&mut self, value: i16) {
+    pub fn push_short(&mut self, value: i16) {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
     }
 
     /// Saves a VarInt-length-prefixed array to a packet.
-    pub fn encode_prefixed_array<T: PrefixedArrayElement>(&mut self, values: &[T]) {
+    pub fn push_prefixed_array<T: PrefixedArrayElement>(&mut self, values: &[T]) {
         self.encode_varint(values.len());
         for value in values {
             value.encode_prefixed_element(self);
@@ -252,16 +354,16 @@ impl Packet {
     }
 
     /// Saves a UUID (`u128`) to a packet.
-    pub fn encode_uuid(&mut self, value: u128) {
+    pub fn push_uuid(&mut self, value: u128) {
         for byte in value.to_be_bytes() {
             self.packet.push(byte);
         }
     }
-    
+
     /// Saves a VarInt to a packet.
     ///
     /// Accepts any integer type.
-    pub fn encode_varint<T: TryInto<i32>>(&mut self, value: T) {
+    pub fn push_varint<T: TryInto<i32>>(&mut self, value: T) {
         let mut value = value
             .try_into()
             .unwrap_or_else(|_| panic!("VarInt value does not fit in i32"));
@@ -277,32 +379,33 @@ impl Packet {
             }
         }
     }
-    
+
     /// Saves a String to a packet.
-    pub fn encode_string(&mut self, value: &str) {
+    pub fn push_string(&mut self, value: &str) {
         let bytes = value.as_bytes();
         self.encode_varint(bytes.len());
         self.packet.extend_from_slice(bytes);
     }
 
-
     /// Saves a byte (`u8`) to a packet.
-    pub fn encode_byte(&mut self, value: u8) {
+    pub fn push_byte(&mut self, value: u8) {
         self.packet.push(value);
     }
 
     /// Saves a Float (`f32`) to a packet.
-    pub fn encode_float(&mut self, value: f32) {
+    pub fn push_float(&mut self, value: f32) {
         let bytes = value.to_be_bytes();
         for byte in bytes {
             self.packet.push(byte);
         }
     }
-    
+
     /// Saves a signed byte (`i8`) to a packet
-    pub fn encode_signed_byte(&mut self, value: i8) {
+    pub fn push_signed_byte(&mut self, value: i8) {
         self.packet.push(value.cast_unsigned())
     }
+
+    // ── Misc ──────────────────────────
 
     /// Encodes and sends a packet to the client.
     pub async fn send<W: AsyncWrite + Unpin>(self, stream: &mut W) -> Result<()> {
