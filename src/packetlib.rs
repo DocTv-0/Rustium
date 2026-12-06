@@ -9,43 +9,52 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, Error, Error
 
 // ── Code ──────────────────────────
 
-/// Reads a Byte (`u8`) from the stream.
+/// Reads a Byte (`u8`).
 pub async fn read_byte<R: AsyncRead + Unpin>(stream: &mut R) -> Result<u8> {
     stream.read_u8().await
 }
 
-/// Reads a Short (`i16`) from the stream.
-pub async fn read_short<R: AsyncRead + Unpin>(stream: &mut R) -> Result<i16> {
-    stream.read_i16().await
+/// Reads a Unsigned Byte (`i8`).
+pub async fn read_unsigned_byte<R: AsyncRead + Unpin>(stream: &mut R) -> Result<u8> {
+    stream.read_i8().await
 }
 
-
-/// Reads an Unsigned Short (`u16`) from the stream.
+/// Reads an Unsigned Short (`u16`).
 pub async fn read_ushort<R: AsyncRead + Unpin>(stream: &mut R) -> Result<u16> {
     stream.read_u16().await
 }
 
-/// Reads a Long (`i64`) from the stream.
+/// Reads a Short (`i16`).
+pub async fn read_short<R: AsyncRead + Unpin>(stream: &mut R) -> Result<i16> {
+    stream.read_i16().await
+}
+
+/// Reads an Int (`i32`).
+pub async fn read_int<R: AsyncRead + Unpin>(stream: &mut R) -> Result<i32> {
+    stream.read_i32().await
+}
+
+/// Reads a Long (`i64`).
 pub async fn read_long<R: AsyncRead + Unpin>(stream: &mut R) -> Result<i64> {
     stream.read_i64().await
 }
 
-/// Reads a UUID (`u128`) from the stream.
+/// Reads a UUID (`u128`).
 pub async fn read_uuid<R: AsyncRead + Unpin>(stream: &mut R) -> Result<u128> {
     stream.read_u128().await
 }
 
-/// Reads a Float (`f32`) from the stream.
+/// Reads a Float (`f32`).
 pub async fn read_float<R: AsyncRead + Unpin>(stream: &mut R) -> Result<f32> {
     stream.read_f32().await
 }
 
-/// Reads a Double (`f64`) from the stream.
+/// Reads a Double (`f64`).
 pub async fn read_double<R: AsyncRead + Unpin>(stream: &mut R) -> Result<f64> {
     stream.read_f64().await
 }
 
-/// Reads one length-prefixed packet payload (`Vec<u8>`) from the stream.
+/// Reads one length-prefixed packet payload (`Vec<u8>`).
 pub async fn read_packet<R: AsyncRead + Unpin>(stream: &mut R) -> Result<Vec<u8>> {
     let length = read_varint(stream).await?;
 
@@ -61,7 +70,7 @@ pub async fn read_packet<R: AsyncRead + Unpin>(stream: &mut R) -> Result<Vec<u8>
     Ok(payload)
 }
 
-/// Reads a VarInt (`i32`) from the stream.
+/// Reads a VarInt (`i32`).
 pub async fn read_varint<R: AsyncRead + Unpin>(stream: &mut R) -> Result<i32> {
     let mut value = 0;
     let mut position = 0;
@@ -88,7 +97,7 @@ pub async fn read_varint<R: AsyncRead + Unpin>(stream: &mut R) -> Result<i32> {
     }
 }
 
-/// Reads a String from the stream.
+/// Reads a String.
 pub async fn read_string<R: AsyncRead + Unpin>(stream: &mut R) -> Result<String> {
     let length = read_varint(stream).await?;
 
