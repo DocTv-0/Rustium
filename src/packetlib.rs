@@ -318,8 +318,8 @@ impl Packet {
         Packet { packet: Vec::new() }
     }
 
-    /// Creates an empty packet with room for `capacity` bytes, so encoding does
-    /// not have to grow (and copy) the buffer.
+    /// Creates an empty packet with room for `capacity` bytes,
+    /// so encoding doesn't have to grow (and copy) the buffer.
     pub fn with_capacity(capacity: usize) -> Self {
         Packet { packet: Vec::with_capacity(capacity) }
     }
@@ -342,50 +342,6 @@ impl Packet {
         self
     }
 
-    /// Saves a Long (`i64`) to a packet.
-    pub fn encode_long(mut self, value: i64) -> Self {
-        self.push_long(value);
-        self
-    }
-
-    /// Saves an Int (`i32`) to a packet
-    pub fn encode_int(mut self, value: i32) -> Self {
-        self.push_int(value);
-        self
-    }
-
-    /// Saves a Short (`i16`) to a packet.
-    pub fn encode_short(mut self, value: i16) -> Self {
-        self.push_short(value);
-        self
-    }
-
-    /// Saves a VarInt-length-prefixed array to a packet.
-    pub fn encode_prefixed_array<T: PrefixedArrayElement>(mut self, values: &[T]) -> Self {
-        self.push_prefixed_array(values);
-        self
-    }
-
-    /// Saves a UUID (`u128`) to a packet.
-    pub fn encode_uuid(mut self, value: u128) -> Self {
-        self.packet.extend_from_slice(&value.to_be_bytes());
-        self
-    }
-
-    /// Saves a VarInt to a packet.
-    ///
-    /// Accepts any integer type.
-    pub fn encode_varint<T: TryInto<i32>>(mut self, value: T) -> Self {
-        self.push_varint(value);
-        self
-    }
-
-    /// Saves a String to a packet.
-    pub fn encode_string(mut self, value: &str) -> Self {
-        self.push_string(value);
-        self
-    }
-
     /// Saves a byte (`u8`) to a packet.
     pub fn encode_byte(mut self, value: u8) -> Self {
         self.push_byte(value);
@@ -398,15 +354,62 @@ impl Packet {
         self
     }
 
+    /// Saves an Unsigned Short (`u16`) to a packet.
+    pub fn encode_ushort(mut self, value: u16) -> Self {
+        self.push_ushort(value);
+        self
+    }
+
+    /// Saves a Short (`i16`) to a packet.
+    pub fn encode_short(mut self, value: i16) -> Self {
+        self.push_short(value);
+        self
+    }
+
+    /// Saves an Int (`i32`) to a packet
+    pub fn encode_int(mut self, value: i32) -> Self {
+        self.push_int(value);
+        self
+    }
+    
+    /// Saves a Long (`i64`) to a packet.
+    pub fn encode_long(mut self, value: i64) -> Self {
+        self.push_long(value);
+        self
+    }
+
+    /// Saves a UUID (`u128`) to a packet.
+    pub fn encode_uuid(mut self, value: u128) -> Self {
+        self.packet.extend_from_slice(&value.to_be_bytes());
+        self
+    }
+
+    /// Saves a VarInt-length-prefixed array to a packet.
+    pub fn encode_prefixed_array<T: PrefixedArrayElement>(mut self, values: &[T]) -> Self {
+        self.push_prefixed_array(values);
+        self
+    }
+
+    /// Saves a VarInt to a packet.
+    pub fn encode_varint<T: TryInto<i32>>(mut self, value: T) -> Self {
+        self.push_varint(value);
+        self
+    }
+
+    /// Saves a String to a packet.
+    pub fn encode_string(mut self, value: &str) -> Self {
+        self.push_string(value);
+        self
+    }
+
     /// Saves a Float (`f32`) to a packet.
     pub fn encode_float(mut self, value: f32) -> Self {
         self.push_float(value);
         self
     }
 
-    /// Saves a signed byte (`i8`) to a packet
-    pub fn encode_signed_byte(mut self, value: i8) -> Self {
-        self.push_signed_byte(value);
+    pub fn encode_double(mut self, value: f64) -> Self {
+        self.push_double(value);
         self
     }
 
@@ -450,6 +453,11 @@ impl Packet {
         self.packet.extend_from_slice(&value.to_be_bytes());
     }
 
+    /// Saves a Double (`f64`) to a packet.
+    pub fn push_float(&mut self, value: f64) {
+        self.packet.extend_from_slice(&value.to_be_bytes());
+    }
+
     /// Saves a signed byte (`i8`) to a packet
     pub fn push_signed_byte(&mut self, value: i8) {
         self.packet.push(value.cast_unsigned())
@@ -459,6 +467,11 @@ impl Packet {
     pub fn push_signed_bytes(&mut self, bytes: &[i8]) {
         self.packet.reserve(bytes.len());
         self.packet.extend(bytes.iter().map(|&byte| byte.cast_unsigned()));
+    }
+
+    /// Saves an Unsigned Short (`u16`) to a packet.
+    pub fn push_short(&mut self, value: u16) {
+        self.packet.extend_from_slice(&value.to_be_bytes());
     }
 
     /// Saves a Short (`i16`) to a packet.
